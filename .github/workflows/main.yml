@@ -16,7 +16,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Organizar pastas automaticamente para o Gradle
+      - name: Preparar projeto Android a partir dos arquivos soltos
         run: |
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/java/com/plenitude/louvor
@@ -24,6 +24,38 @@ jobs:
           cp AndroidManifest.xml app/src/main/AndroidManifest.xml
           cp activity_main.xml app/src/main/res/layout/activity_main.xml
           cp MainActivity.kt app/src/main/java/com/plenitude/louvor/MainActivity.kt
+
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "PlenitudeLouvor"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=false
+          EOF
 
           cat << 'EOF' > app/build.gradle.kts
           plugins {
@@ -79,7 +111,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/gradle-build-action@v3
 
-      - name: Gerar Wrapper e Compilar APK
+      - name: Compilar APK
         run: |
           gradle wrapper --gradle-version 8.7 --distribution-type bin
           chmod +x ./gradlew
