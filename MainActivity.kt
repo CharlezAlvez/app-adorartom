@@ -7,7 +7,9 @@ import android.os.Bundle
 import android.view.View
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -21,7 +23,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
 
-   private val startUrl = "http://192.168.0.149/louvortom/index.php"
+    private val primaryUrl = "http://192.168.0.149/index.php"
+    private val offlineUrl = "file:///android_asset/plenitude_offline.html"
+    private var fallbackUsed = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,12 +53,9 @@ class MainActivity : AppCompatActivity() {
                 request: WebResourceRequest?
             ): Boolean {
                 val url = request?.url?.toString().orEmpty()
-                if (url.startsWith("file:///android_asset/")) {
-                    return false
-                }
-                // Bloqueia redirecionamento automático para o portal da Ingá ou domínios quebrados
                 if (url.contains("ingaimport", ignoreCase = true)) {
-                    view?.loadUrl(startUrl)
+                    fallbackUsed = true
+                    view?.loadUrl(offlineUrl)
                     return true
                 }
                 return false
@@ -62,6 +63,26 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 progressBar.visibility = View.GONE
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: WebResourceResponse?
+            ) {
+                if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 400) {
+                    abrirOffline(view)
+                }
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
+                if (request?.isForMainFrame == true) {
+                    abrirOffline(view)
+                }
             }
         }
 
@@ -71,7 +92,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        webView.loadUrl(startUrl)
+        webView.loadUrl(primaryUrl)
+    }
+
+    private fun abrirOffline(view: WebView?) {
+        if (fallbackUsed) return
+        fallbackUsed = true
+        progressBar.visibility = View.GONE
+        view?.loadUrl(offlineUrl)
     }
 
     private fun pedirPermissaoMicrofone() {
