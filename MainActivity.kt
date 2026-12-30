@@ -23,12 +23,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
 
+    private val offlineUrl = "file:///android_asset/plenitude_offline.html"
     private val candidateUrls = listOf(
         "http://192.168.1.245/",
-        "http://192.168.1.245/index.php"
+        "http://192.168.1.245/index.php",
+        offlineUrl
     )
     private var urlIndex = 0
-    private var errorShown = false
+    private var fallbackLoaded = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +53,18 @@ class MainActivity : AppCompatActivity() {
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): Boolean {
+                val target = request?.url?.toString().orEmpty()
+                if (target.contains("ingaimport.com.br", ignoreCase = true)) {
+                    view?.loadUrl(offlineUrl)
+                    return true
+                }
+                return false
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 progressBar.visibility = View.GONE
             }
@@ -60,8 +74,8 @@ class MainActivity : AppCompatActivity() {
                 request: WebResourceRequest?,
                 errorResponse: WebResourceResponse?
             ) {
-                if (request?.isForMainFrame == true && errorResponse?.statusCode == 404) {
-                    tryNextUrlOrShowError(view, "HTTP 404 Not Found em ${request.url}")
+                if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 400) {
+                    loadNextOrOffline(view)
                 }
             }
 
@@ -71,8 +85,7 @@ class MainActivity : AppCompatActivity() {
                 error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
-                    val msg = error?.description?.toString() ?: "Falha de conexão"
-                    tryNextUrlOrShowError(view, "$msg (${request.url})")
+                    loadNextOrOffline(view)
                 }
             }
         }
@@ -86,36 +99,18 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl(candidateUrls[urlIndex])
     }
 
-    private fun tryNextUrlOrShowError(view: WebView?, msg: String) {
-        if (errorShown) return
-
+    private fun loadNextOrOffline(view: WebView?) {
+        if (fallbackLoaded) return
         urlIndex++
         if (urlIndex < candidateUrls.size) {
-            progressBar.visibility = View.VISIBLE
-            view?.loadUrl(candidateUrls[urlIndex])
-            return
+            val next = candidateUrls[urlIndex]
+            if (next == offlineUrl) fallbackLoaded = true
+            view?.loadUrl(next)
+        } else {
+            fallbackLoaded = true
+            progressBar.visibility = View.GONE
+            view?.loadUrl(offlineUrl)
         }
-
-        errorShown = true
-        progressBar.visibility = View.GONE
-        val tentados = candidateUrls.joinToString("<br>")
-        val htmlErro = """
-            <html>
-            <body style="background:#060606;color:#f3dfb9;font-family:sans-serif;padding:24px;text-align:center;">
-                <h2>Não foi possível abrir o Plenitude Louvor</h2>
-                <p style="color:#a1a1aa;margin-top:10px;">
-                    Confirme o IPv4 atual do PC no MAMP (Apache em AdorarTom) e a mesma rede Wi-Fi.
-                </p>
-                <p style="color:#d4af7a;font-size:12px;margin-top:12px;word-break:break-all;">
-                    $tentados
-                </p>
-                <p style="color:#fca5a5;font-size:13px;margin-top:10px;word-break:break-all;">
-                    $msg
-                </p>
-            </body>
-            </html>
-        """.trimIndent()
-        view?.loadDataWithBaseURL(null, htmlErro, "text/html", "UTF-8", null)
     }
 
     private fun pedirPermissaoMicrofone() {
