@@ -23,7 +23,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
 
-    private val primaryUrl = "http://192.168.0.149/index.php"
+   private val primaryUrl = "https://edd754cf89ac1a.app.lhr.life/index.php"
     private val offlineUrl = "file:///android_asset/plenitude_offline.html"
     private var fallbackUsed = false
 
