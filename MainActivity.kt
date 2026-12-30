@@ -21,7 +21,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
 
-    private val startUrl = "file:///android_asset/plenitude_offline.html"
+   private val startUrl = "http://192.168.0.149/louvortom/index.php"
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
