@@ -21,7 +21,14 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
-    private val appUrl = "http://192.168.1.245/louvortom/"
+
+    private val candidateUrls = listOf(
+        "http://192.168.1.245/louvortom/",
+        "http://192.168.1.245/louvortom/index.php",
+        "http://192.168.1.245/plenitude/",
+        "http://192.168.1.245/"
+    )
+    private var urlIndex = 0
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,23 +53,24 @@ class MainActivity : AppCompatActivity() {
                 progressBar.visibility = View.GONE
             }
 
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: android.webkit.WebResourceResponse?
+            ) {
+                if (request?.isForMainFrame == true && errorResponse?.statusCode == 404) {
+                    tryNextUrlOrShowError(view, "HTTP 404 Not Found")
+                }
+            }
+
             override fun onReceivedError(
                 view: WebView?,
                 request: WebResourceRequest?,
                 error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
-                    progressBar.visibility = View.GONE
                     val msg = error?.description?.toString() ?: "Falha de conexão"
-                    val htmlErro = """
-                        <html><body style="background:#060606;color:#f3dfb9;font-family:sans-serif;padding:28px;text-align:center;">
-                            <h2>Sem conexão com o servidor</h2>
-                            <p style="color:#a1a1aa;margin-top:10px;">Verifique se o MAMP está ligado e se o celular está no mesmo Wi-Fi do PC.</p>
-                            <p style="color:#d4af7a;margin-top:12px;">URL: $appUrl</p>
-                            <p style="color:#fca5a5;font-size:13px;">$msg</p>
-                        </body></html>
-                    """.trimIndent()
-                    view?.loadDataWithBaseURL(null, htmlErro, "text/html", "UTF-8", null)
+                    tryNextUrlOrShowError(view, msg)
                 }
             }
         }
@@ -73,7 +81,26 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        webView.loadUrl(appUrl)
+        webView.loadUrl(candidateUrls[urlIndex])
+    }
+
+    private fun tryNextUrlOrShowError(view: WebView?, msg: String) {
+        urlIndex++
+        if (urlIndex < candidateUrls.size) {
+            view?.loadUrl(candidateUrls[urlIndex])
+            return
+        }
+        progressBar.visibility = View.GONE
+        val tentados = candidateUrls.joinToString("<br>")
+        val htmlErro = """
+            <html><body style="background:#060606;color:#f3dfb9;font-family:sans-serif;padding:24px;text-align:center;">
+                <h2>Não encontrado (teste)</h2>
+                <p style="color:#a1a1aa;margin-top:10px;">Confirme o IPv4 do PC no MAMP e a mesma rede Wi-Fi.</p>
+                <p style="color:#d4af7a;font-size:12px;margin-top:12px;word-break:break-all;">$tentados</p>
+                <p style="color:#fca5a5;font-size:13px;margin-top:10px;">$msg</p>
+            </body></html>
+        """.trimIndent()
+        view?.loadDataWithBaseURL(null, htmlErro, "text/html", "UTF-8", null)
     }
 
     private fun pedirPermissaoMicrofone() {
