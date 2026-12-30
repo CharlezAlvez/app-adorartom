@@ -1,124 +1,51 @@
-name: Build APK Plenitude Louvor
+mkdir -p app/src/main/assets
 
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main, principal ]
-
-env:
-  ANDROID_HOME: /usr/local/lib/android/sdk
-  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Preparar projeto Android a partir dos arquivos soltos
-        run: |
-          mkdir -p app/src/main/res/layout
-          mkdir -p app/src/main/java/com/plenitude/louvor
-
-          cp AndroidManifest.xml app/src/main/AndroidManifest.xml
-          cp activity_main.xml app/src/main/res/layout/activity_main.xml
-          cp MainActivity.kt app/src/main/java/com/plenitude/louvor/MainActivity.kt
-
-          cat << 'EOF' > settings.gradle.kts
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-          rootProject.name = "PlenitudeLouvor"
-          include(":app")
-          EOF
-
-          cat << 'EOF' > build.gradle.kts
-          plugins {
-              id("com.android.application") version "8.5.2" apply false
-              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
-          }
-          EOF
-
-          cat << 'EOF' > gradle.properties
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          android.useAndroidX=true
-          android.nonTransitiveRClass=false
-          EOF
-
-          cat << 'EOF' > app/build.gradle.kts
-          plugins {
-              id("com.android.application")
-              id("org.jetbrains.kotlin.android")
-          }
-
-          android {
-              namespace = "com.plenitude.louvor"
-              compileSdk = 34
-
-              defaultConfig {
-                  applicationId = "com.plenitude.louvor"
-                  minSdk = 24
-                  targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0"
-              }
-
-              buildTypes {
-                  release {
-                      isMinifyEnabled = false
-                  }
-              }
-
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          }
-
-          dependencies {
-              implementation("androidx.core:core-ktx:1.13.1")
-              implementation("androidx.appcompat:appcompat:1.7.0")
-              implementation("com.google.android.material:material:1.12.0")
-          }
-          EOF
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Aceitar licencas do SDK
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null 2>&1 || true
-
-      - name: Setup Gradle
-        uses: gradle/gradle-build-action@v3
-
-      - name: Compilar APK
-        run: |
-          gradle wrapper --gradle-version 8.7 --distribution-type bin
-          chmod +x ./gradlew
-          ./gradlew assembleDebug --stacktrace
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: plenitude-louvor-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+cat << 'EOF' > app/src/main/assets/plenitude_offline.html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plenitude Louvor</title>
+  <style>
+    body { margin:0; font-family:sans-serif; background:#060606; color:#f3dfb9; padding:24px; }
+    .card { background:#121214; border:1px solid #2a261f; border-radius:12px; padding:18px; margin-bottom:14px; }
+    input, button { width:100%; padding:12px; border-radius:8px; border:0; margin-top:8px; font-size:15px; box-sizing:border-box; }
+    input { background:#1e1e24; color:#fff; }
+    button { background:#d4af7a; color:#060606; font-weight:700; }
+    .cifra { white-space:pre-wrap; font-family:monospace; color:#fde68a; margin-top:12px; line-height:1.5; }
+  </style>
+</head>
+<body>
+  <h2>Plenitude Louvor (Modo Teste Local)</h2>
+  <div class="card">
+    <label>Servidor MAMP (opcional)</label>
+    <input id="mampUrl" type="text" value="http://192.168.1.245/" placeholder="http://SEU_IP/">
+    <button onclick="conectarMamp()">Tentar abrir MAMP</button>
+  </div>
+  <div class="card">
+    <strong>Transpositor rápido (sem servidor)</strong>
+    <button onclick="transpor(1)">Subir +1 semitom</button>
+    <button onclick="transpor(-1)">Descer -1 semitom</button>
+    <div id="cifra" class="cifra">G        D/F#      Em        C
+Ao único que é digno de receber
+G/B      Am        C         D
+A honra e a glória, a força e o poder</div>
+  </div>
+  <script>
+    const notas = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+    function transpor(passo) {
+      const el = document.getElementById('cifra');
+      el.textContent = el.textContent.replace(/\b([A-G]#?)(?=\s|\/|$)/g, (_, n) => {
+        const i = notas.indexOf(n);
+        return i === -1 ? n : notas[(i + passo + 12) % 12];
+      });
+    }
+    function conectarMamp() {
+      const u = document.getElementById('mampUrl').value.trim();
+      if (u && !u.includes('ingaimport.com.br')) window.location.href = u;
+    }
+  </script>
+</body>
+</html>
+EOF
